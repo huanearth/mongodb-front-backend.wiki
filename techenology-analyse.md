@@ -7,7 +7,7 @@
 - pending 队列 : 用于存储和取消重复请求 ( this.pending 和 removePending )。
 - 统一错误处理 : 引入了 errorHandle 进行全局错误捕获。
 ### 2. 请求拦截器 (interceptors 方法)
-```
+```javascript
 instance.interceptors.request.use
 ((config) => {
   // 1. 判断是否需要鉴权
@@ -39,7 +39,7 @@ instance.interceptors.request.use
 - 鉴权逻辑 : 检查请求 URL 是否在 publicConfig.publicPath 白名单中。如果不在且 Vuex store 中有 token，则将 token 添加到 Authorization 请求头中 (Bearer Token)。
 - 防重复提交 : 如果同一个请求（URL + Method 相同）在上一个请求完成前再次发起，会取消前一个请求。
 ### 3. 响应拦截器
-```
+```javascript
 instance.interceptors.response.use((res) 
 => {
   // 1. 清理 pending 队列
@@ -84,7 +84,7 @@ instance.interceptors.response.use((res) 
 
 - 生成 SID :
   
-  ```
+  ```javascript
   if (localStorage.getItem('sid')) {
     sid = localStorage.getItem('sid') || 
     ''
@@ -97,7 +97,7 @@ instance.interceptors.response.use((res) 
   - 分析 : 这里使用了 uuidv4 生成唯一 ID。如果在 localStorage 中已经存在，则复用，避免频繁生成。
 - 获取验证码 :
   
-  ```
+  ```javascript
   const getCaptcha = async () => {
     // ... 获取 sid ...
     const { data, code } = await getCode
@@ -110,7 +110,7 @@ instance.interceptors.response.use((res) 
   ```
 - 提交登录 :
   
-  ```
+  ```javascript
   const loginHandle = async () => {
     const res = await login({
       // ... 其他字段
@@ -125,13 +125,13 @@ instance.interceptors.response.use((res) 
 
 - 生成验证码 :
   
-  ```
+  ```javascript
   const newCaptca = svgCaptcha.create
   ({ ... })
   ```
 - 存储 Redis :
   
-  ```
+  ```javascript
   // Key: sid, Value: 验证码文本, Expire: 
   600s
   setValue(body.sid, newCaptca.text, 10 * 
@@ -165,7 +165,7 @@ instance.interceptors.response.use((res) 
 
 - JWT 拦截 ( backend/src/index.js ) :
   
-  ```
+  ```javascript
   const jwt = JWT({ secret: config.
   JWT_SECRET }).unless({
     path: [/^\/public/, /^\/login/]
@@ -176,7 +176,7 @@ instance.interceptors.response.use((res) 
   - 如果请求未携带有效 Token 且不在白名单内， koa-jwt 会直接返回 401。
 - 登录颁发 Token ( backend/src/api/LoginController.js ) :
   
-  ```
+  ```javascript
   if (checkUserPasswd) {
     // ...
     const token = generateToken({ _id: 
@@ -191,7 +191,7 @@ instance.interceptors.response.use((res) 
   - 登录成功后，后端生成 JWT Token（包含用户 _id 等 Payload），并通过 token 字段返回给前端。
 - 权限校验 ( backend/src/common/Auth.js ) :
   
-  ```
+  ```javascript
   export default async (ctx, next) => {
     // 1. 解析 Authorization 头获取用户信息 
     (koa-jwt 实际上已经做了解析并挂载到 ctx.
@@ -211,7 +211,7 @@ instance.interceptors.response.use((res) 
 
 - Token 存储 ( frontend/src/store/index.ts ) :
   
-  ```
+  ```javascript
   setToken (state, value) {
     state.token = value
     localStorage.setItem('token', 
@@ -221,7 +221,7 @@ instance.interceptors.response.use((res) 
   - Token 被存储在 Vuex 状态管理和 localStorage 中，保证页面刷新后登录状态不丢失。
 - Token 注入 ( frontend/src/utils/axios.ts ) :
   
-  ```
+  ```javascript
   // 请求拦截器
   instance.interceptors.request.use
   ((config) => {
