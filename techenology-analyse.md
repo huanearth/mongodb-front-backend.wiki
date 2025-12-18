@@ -156,3 +156,92 @@ instance.interceptors.response.use((res) 
   - 验证后立即删除 : 验证码一旦被校验（无论成功失败），建议立即从 Redis 中删除 ( delValue(sid) )，防止暴力破解或重放攻击。目前代码中似乎没有显式的“验证即焚”逻辑（需要查看 LoginController 确认）。
 ### 4. 总结
 这是一种成熟且标准的验证码实现方案，特别适合当前的前后端分离架构。核心在于 SID 的流转和 Redis 的临时存储。
+
+# 3.前后端JWT登录鉴权方式
+本项目采用标准的 JWT (JSON Web Token) 鉴权方案，实现了前后端无状态的身份认证。
+
+### 1. 后端鉴权机制 (Backend)
+后端使用了 koa-jwt 中间件来验证 Token，并配合自定义的 Auth.js 中间件进行更细粒度的权限控制。
+
+- JWT 拦截 ( backend/src/index.js ) :
+  
+  ```
+  const jwt = JWT({ secret: config.
+  JWT_SECRET }).unless({
+    path: [/^\/public/, /^\/login/]
+  })
+  ```
+  - 使用 koa-jwt 拦截所有请求。
+  - 设置白名单 path ， /public (如获取验证码) 和 /login (登录/注册) 开头的接口不需要 Token。
+  - 如果请求未携带有效 Token 且不在白名单内， koa-jwt 会直接返回 401。
+- 登录颁发 Token ( backend/src/api/LoginController.js ) :
+  
+  ```
+  if (checkUserPasswd) {
+    // ...
+    const token = generateToken({ _id: 
+    userObj._id })
+    ctx.body = {
+      code: 200,
+      data: userObj,
+      token: token
+    }
+  }
+  ```
+  - 登录成功后，后端生成 JWT Token（包含用户 _id 等 Payload），并通过 token 字段返回给前端。
+- 权限校验 ( backend/src/common/Auth.js ) :
+  
+  ```
+  export default async (ctx, next) => {
+    // 1. 解析 Authorization 头获取用户信息 
+    (koa-jwt 实际上已经做了解析并挂载到 ctx.
+    state.user，这里可能是二次确认或获取额外信
+    息)
+    // 2. 检查是否是超级管理员 (Redis 配置)
+    // 3. 基于角色的权限控制 (RBAC): 获取用户
+    角色 -> 对应菜单 -> 对应操作权限
+    // 4. 检查当前请求路径是否在用户允许的操作列
+    表中
+  }
+  ```
+  - 这是一个自定义中间件，位于 jwt 中间件之后。
+  - 它不仅检查“是否登录”，还检查“是否有权访问该接口”（RBAC 模型）。
+### 2. 前端鉴权机制 (Frontend)
+前端负责 Token 的存储、注入和过期处理。
+
+- Token 存储 ( frontend/src/store/index.ts ) :
+  
+  ```
+  setToken (state, value) {
+    state.token = value
+    localStorage.setItem('token', 
+    value) // 持久化存储到 localStorage
+  }
+  ```
+  - Token 被存储在 Vuex 状态管理和 localStorage 中，保证页面刷新后登录状态不丢失。
+- Token 注入 ( frontend/src/utils/axios.ts ) :
+  
+  ```
+  // 请求拦截器
+  instance.interceptors.request.use
+  ((config) => {
+    // ...
+    const token = store.state.token
+    if (!isPublic && token) {
+      config.headers.Authorization = 
+      'Bearer ' + token // 注入 
+      Authorization 头
+    }
+    // ...
+  })
+  ```
+  - 在发起非白名单请求时，自动从 store 中取出 Token，放入 HTTP 请求头的 Authorization 字段中。格式遵循标准的 Bearer <token> 。
+- 登录状态维护 :
+  
+  - 登录成功后，调用 store.commit('setToken', token) 和 store.commit('setIsLogin', true) 。
+  - 如果后端返回 401 错误（Token 失效），前端的响应拦截器（在 frontend/src/utils/axios.ts 或 errorHandle.ts 中）通常会负责清除本地 Token 并跳转到登录页（需要检查 errorHandle.ts 确认具体行为）。
+### 3. 总结流程
+1. 登录 : 用户输入账号密码 -> 后端验证通过 -> 颁发 JWT Token -> 前端保存 Token 到 LocalStorage/Vuex。
+2. 请求 : 前端发起业务请求 -> 拦截器自动添加 Authorization: Bearer <token> -> 后端 koa-jwt 校验 Token 有效性 -> 后端 Auth.js 校验权限 -> 执行业务逻辑。
+3. 过期 : Token 过期或无效 -> 后端返回 401 -> 前端拦截器捕获 -> 跳转登录页。
+这是一种经典且安全的前后端分离鉴权模式。
