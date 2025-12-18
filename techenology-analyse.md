@@ -1,4 +1,4 @@
-# fronend帮我分析如何封装axios拦截器
+# 1.fronend帮我分析如何封装axios拦截器
 
 在你的项目中，axios 拦截器已经封装在 frontend/src/utils/axios.ts 文件中的 HttpRequest 类里。这是一个比较完善的封装，包含了以下核心功能：
 
@@ -66,7 +66,7 @@ instance.interceptors.response.use((res) 
 1. 类型安全 : get 和 post 方法返回类型标记为 Promise<AxiosResponse> | Promise<HttpResponse> 。由于拦截器中直接返回了 res.data ，实际上调用方拿到的通常直接是业务数据（即 HttpResponse ）。可以优化泛型支持。
 2. 错误处理增强 : errorHandle 可以在响应拦截器中根据业务状态码（如 code !== 200 ）做进一步处理，而不仅仅是 HTTP 状态码。
 
-# 结合fronend和backend帮我分析图片验证码存储和校验机制设计
+# 2.结合fronend和backend帮我分析图片验证码存储和校验机制设计
 ### 图片验证码存储与校验机制分析
 本项目采用 Redis + UUID 的方式来实现图片验证码的生成、存储和校验。这种方案无状态（服务器不需要在 Session 中存储验证码），适合分布式和前后端分离的架构。
 
